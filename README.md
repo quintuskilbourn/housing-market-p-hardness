@@ -8,9 +8,15 @@ polylogarithmic depth — not in NC — unless P = NC.**
 This answers a question posed explicitly by Zheng and Garg (OPODIS 2019), who proved the
 problem CC-hard and asked whether it is CC-complete *"or can we show that it is P-complete?"*
 
-**Status:** computationally verified from several independent directions (below); no formal
-proof assistant. One presentational gap is open — see [Open item](#open-item). Feedback and
-refutation attempts welcome.
+**[→ The formal reduction, with proofs, is in `PROOF.md`.](PROOF.md)**
+
+**Status:** the reduction is given in full formal detail in `PROOF.md`. The construction, the
+relay lemma, fan-out, correctness, obliviousness and logspace-computability are proved
+unconditionally; the OR-combiner lemma is proved modulo one explicitly stated side condition
+(Condition D), which is machine-checked but not proved. Independently, the reduction is verified
+end-to-end computationally (below). Nothing is checked by a proof assistant. A separate
+positioning question is open — see [Open item](#open-item). Feedback and refutation attempts
+welcome.
 
 ---
 
