@@ -775,11 +775,16 @@ markets are themselves LFMM-type, which would force CC = P and so refute the pro
 `verify_not_lfmm_type.py`: 63% of above-endowment pairs are asymmetric, so the markets lie
 outside the image of the edge-induced construction.
 
-**Uniformity is where review will concentrate.** Theorem 4 argues logspace-computability and
-`transducer.py` tests it, but the space bound is an argument about the algorithm plus 12,583
-checked table cells — not a machine-checked bound. Under polynomial-time reductions the theorem
-is vacuous, so this is the first thing a referee will probe. Writing §5 as a fully explicit
-lemma, with the key function tabulated, is required before the result is submitted anywhere.
+**Uniformity is where review will concentrate — §5 has been written up accordingly.** Under
+polynomial-time reductions the theorem is vacuous, so this is the first thing a referee will
+probe. §5 now tabulates the row-key function per agent role, states an explicit budget of 22
+`O(log|C|)` counters, and proves rank-by-counting (Lemma 7) rather than asserting it; the
+transducer agrees with the compiler on 12,583 table cells while retaining no market-sized state.
+
+What remains genuinely open here: the space bound is a proof about the algorithm, **not a
+machine-checked bound**. A Lean/Coq formalisation of §5 — or of Lemma C and Lemma E, which are
+short, finite and purely combinatorial — is the natural next hardening step, and no such
+formalisation exists yet.
 
 ---
 

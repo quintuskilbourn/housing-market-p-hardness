@@ -18,19 +18,23 @@ precisely the **CC-hard → P-hard upgrade** — see [What is new here](#relatio
 
 **[→ The formal reduction, with proofs, is in `PROOF.md`.](PROOF.md)**
 
-**Status (updated 2026-08-04 after an adversarial verification run).** The theorem stands: no
-counterexample exists in 16,245 independently compiled adversarial markets, including full
-strict-core enumeration for n ≤ 7. The construction, relay lemma, fan-out, correctness,
-obliviousness and logspace-computability are proved. **The written proof of the OR-combiner
-lemma has a known defect and is being rewritten** — see the erratum at the top of
-[`PROOF.md`](PROOF.md). In short: its displayed Case B certificate is invalid, and Lemma 4 as
-stated needs a compiled-market invariant as a hypothesis. **The underlying gap is closed** by an
-ordering-free strict-core characterisation plus invariant E (machine-verified: 6,800 markets,
-129,501 checks, 0 failures); folding that closure into `PROOF.md` is the remaining work.
+**Status (2026-08-04).** **The proof is now unconditional** — there is no Condition D and no
+declared gap. The former OR-combiner gap is closed by **Lemma C** (an ordering-free
+characterisation: σ is blocked iff its weak-improvement digraph has a cycle containing a strict
+edge), the compiled-market invariants **E** and **H**, **Lemma 4′**, and a simultaneous induction
+in Theorem 2. Logspace uniformity is now a proper lemma with the row-key function tabulated per
+agent role and an explicit 22-counter budget, rather than an argument.
 
-Nothing is checked by a proof assistant, and logspace uniformity rests on an argument plus
-testing rather than a machine-checked bound. **Not ready for submission.** Feedback and
-refutation attempts welcome.
+Supporting evidence: no counterexample in 16,245 independently compiled adversarial markets
+(including full strict-core enumeration for n ≤ 7); the closure re-verified on 6,800 compiled
+markets / 129,501 invariant checks / all four OR cases, 0 failures; the transducer agreeing with
+the compiler on 12,583 table cells. The proof was authored by one model family and reviewed by
+another, and every script here was re-run independently.
+
+**Two things are still true and worth stating plainly.** Nothing is checked by a proof assistant
+— the space bound in §5 is a proof about the algorithm, not a machine-checked bound. And a
+[prior-work caveat](#relation-to-prior-work) applies to how narrowly the contribution should be
+claimed. Feedback and refutation attempts welcome.
 
 ---
 
