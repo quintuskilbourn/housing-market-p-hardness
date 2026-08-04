@@ -6,7 +6,7 @@
 
 ## Abstract
 
-Consider a Shapley–Scarf housing market with strict preferences. Given the market and a designated agent, we ask whether that agent receives its own endowed house in the strict-core allocation. This decision problem is P-complete under deterministic logspace many-one reductions. The reduction maps an OR/NOT Circuit Value instance to a market of linear size. A Boolean value is represented by whether a specified agent retains its house; a two-agent extension supplies independent uses of a value and negates it, while a one-agent extension implements OR. Correctness follows from an ordering-free characterization of the strict core and a simultaneous induction over the construction. The full definitions and proofs are in [PROOF.md](PROOF.md).
+Consider a Shapley–Scarf housing market with strict preferences. Given the market and a designated agent, we ask whether that agent receives its own endowed house in the strict-core allocation. This decision problem is P-complete under deterministic logspace many-one reductions. The reduction maps an OR/NOT Circuit Value instance to a market of linear size. A Boolean value is represented by whether a specified agent retains its house; a two-agent extension supplies independent uses of a value and negates it, while a one-agent extension implements OR. Correctness follows from a characterization of the strict core in terms of cycles in a preference graph, which avoids reasoning about the order in which trades occur, together with a simultaneous induction over the construction. The full definitions and proofs are in [PROOF.md](PROOF.md).
 
 ## The problem
 
@@ -32,7 +32,7 @@ Membership in P follows by running TTC. For hardness, reduce from Circuit Value 
 
 If \(S\) is the number of inputs, \(E\) the number of circuit edges, and \(G_\lor\) the number of OR gates, the market has exactly \(2S+2E+G_\lor\) agents.
 
-Under a many-one reduction, one designated output instance must encode the yes/no answer; the reduction may not consult an oracle for its target. Here the designated agent is computable from the circuit description by counting earlier inputs, edges, and OR gates. P-hardness therefore applies to a single retention bit, not merely to producing the whole allocation. Since NC is closed under logspace reductions, an NC algorithm for that bit would place Circuit Value, and hence every problem in P, in NC.
+The hardness applies to a single bit, not merely to producing the whole allocation: the designated agent is computed from the circuit description by counting earlier inputs, edges, and OR gates, so the reduction outputs one instance whose yes/no answer is the circuit's. Since NC is closed under logspace reductions, an NC algorithm for that bit would place Circuit Value, and hence every problem in P, in NC.
 
 The reduction uses a circuit DAG rather than expanding it into a formula. A node of fan-out \(d\) creates \(d\) separate two-agent pairs, so a previously computed value can be read by \(d\) later gates while its defining subcircuit occurs only once. This is why the market size is linear in the DAG representation. The basis \(\{\lor,\neg\}\) is functionally complete, and the standard constant-factor conversion to this basis is itself computable in logspace.
 
@@ -96,4 +96,4 @@ Chiang, Damgård, Orlandi, Pancholi, and Simkin, [*Securely Computing One-Sided 
 
 ## What is not claimed
 
-The theorem concerns only the **strict core**. It does not transfer to the weak core, whose blocking condition and set of allocations differ. It gives no unconditional circuit-depth lower bound and does not prove \(P\ne NC\); it implies only that a polylogarithmic-depth algorithm for this predicate would imply \(P=NC\). It does not claim that the entire allocation problem is complete under a function-class definition, although computing the full allocation is P-hard because it reveals the designated bit. Nothing in this paper or [PROOF.md](PROOF.md) has been machine-checked by a proof assistant. The computational checks reported above test implementations and finite instances only.
+The theorem concerns only the **strict core**. It does not transfer to the weak core, whose blocking condition and set of allocations differ. It gives no unconditional circuit-depth lower bound and does not prove \(P\ne NC\); it implies only that a polylogarithmic-depth algorithm for this predicate would imply \(P=NC\). It does not claim completeness for the search problem of producing the whole allocation, though that problem is P-hard, since the allocation reveals the designated bit. Nothing in this paper or [PROOF.md](PROOF.md) has been machine-checked by a proof assistant. The computational checks reported above test implementations and finite instances only.

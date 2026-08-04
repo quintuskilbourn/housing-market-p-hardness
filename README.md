@@ -16,7 +16,8 @@ problem CC-hard and asked whether it is CC-complete *"or can we show that it is 
 Their CC-hardness is immediately derivable for this exact predicate, so the delta here is
 precisely the **CC-hard → P-hard upgrade** — see [What is new here](#relation-to-prior-work).
 
-**[→ Short paper: `paper.md`](paper.md)** (~2,000 words, self-contained, *entirely AI-written*).
+**[→ Short paper: `paper.md`](paper.md)** (~2,000 words, self-contained, *entirely AI-written*) — also as
+[`paper.pdf`](paper.pdf) and LaTeX source [`paper.tex`](paper.tex) (`pdflatex paper.tex`, no exotic packages).
 **[→ The formal reduction, with full proofs: `PROOF.md`](PROOF.md)**
 
 **Status (2026-08-04).** **The proof is now unconditional** — there is no Condition D and no
