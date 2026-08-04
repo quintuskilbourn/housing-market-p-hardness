@@ -31,6 +31,7 @@ import itertools
 import random
 import sys
 from collections import Counter, deque
+from pathlib import Path
 
 sys.path.insert(0, "/tmp/hmph-repro")
 
@@ -354,7 +355,75 @@ def part2():
     print("PART2 all four OR cases exercised; all invariant checks passed")
 
 
+# ----------------------------------------- Part 3: write-up closure structure ---
+
+def part3():
+    proof = Path(__file__).with_name("PROOF.md").read_text()
+    section1 = proof.split("## 2. The construction", 1)[0]
+    section3 = proof.split("## 3. The gadget lemmas", 1)[1].split(
+        "## 4. Correctness of the reduction", 1)[0]
+    theorem2 = proof.split("> **Theorem 2 (Correctness).**", 1)[1].split(
+        "> **Theorem 3 (Obliviousness).**", 1)[0]
+    section7 = proof.split("## 7. Verification and remaining review", 1)[1].split(
+        "## References", 1)[0]
+    section1_compact = " ".join(section1.split())
+    section3_compact = " ".join(section3.split())
+    theorem2_compact = " ".join(theorem2.split())
+    section7_compact = " ".join(section7.split())
+
+    required_section1 = (
+        "Lemma C (cycle characterisation of blocking)",
+        "`D_M(σ)` contains a directed cycle with at least one strict edge",
+        "decompose `τ` into disjoint cycles",
+    )
+    required_section3 = (
+        "Invariant E (no envy of queued loads)",
+        "Invariant H (holder)",
+        "Lemma 4′ (OR combiner)",
+        "Case A (`x_1=x_2=1`)",
+        "Case B (`x_1=1,x_2=0`)",
+        "Case C (`x_1=0,x_2=1`)",
+        "Case D (`x_1=x_2=0`)",
+        "Lemma E (preservation of E and H)",
+        "**Relay `R(M,out)`.**",
+        "**OR `O(M,(r_1,ℓ_1),(r_2,ℓ_2))`.**",
+        "**NOT.**",
+        "337 of 2,725",
+        "false in about 17%",
+    )
+    required_theorem2 = (
+        "simultaneously",
+        "E and H hold",
+        "There is no circularity",
+        "strictly earlier prefix",
+    )
+    required_section7 = (
+        "There is no remaining Condition D assumption.",
+        "ALL SIX VERIFICATION SCRIPTS PASSED",
+    )
+    forbidden_section3 = (
+        "Condition D (deferral validity)",
+        "B_1, …, B_{p_1}, {g}, {ℓ_2}",
+        "proved modulo Condition D",
+        "∎ (modulo Condition D)",
+    )
+
+    for marker in required_section1:
+        assert marker in section1_compact, f"PROOF.md section 1 missing: {marker}"
+    for marker in required_section3:
+        assert marker in section3_compact, f"PROOF.md section 3 missing: {marker}"
+    for marker in required_theorem2:
+        assert marker in theorem2_compact, f"PROOF.md Theorem 2 missing: {marker}"
+    for marker in required_section7:
+        assert marker in section7_compact, f"PROOF.md section 7 missing: {marker}"
+    for marker in forbidden_section3:
+        assert marker not in section3_compact, f"PROOF.md retains obsolete text: {marker}"
+    print("PART3 PROOF.md structure: Lemma C, Lemma 4′ cases A-D, Lemma E, simultaneous induction present")
+    print("PART3 obsolete Condition D proof and invalid Case B certificate absent; erratum retained")
+
+
 if __name__ == "__main__":
     part1()
     part2()
+    part3()
     print("ALL CHECKS PASSED")

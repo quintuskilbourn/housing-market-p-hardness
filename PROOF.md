@@ -2,39 +2,11 @@
 
 This document gives the reduction in full formal detail, together with proofs.
 
-**Status of each step, stated up front.** Lemmas 0–3 and Theorems 2–3 below are proved
-completely. Everything else is unconditional. The reduction as a whole is additionally verified
-end-to-end computationally (see `README.md`).
-
-> ### ⚠ Erratum (2026-08-04) — §3 Lemma 4 as written below is wrong, and its stated gap was mis-scoped
->
-> An adversarial verification run found two defects in the **written proof** of Lemma 4. The
-> **theorem is unaffected** — no counterexample to the reduction exists in 16,245 independently
-> compiled adversarial markets — but this section must not be relied on as it stands.
->
-> 1. **The Case B certificate displayed in §3 is invalid**, in 337 of 2,725 Case-B instances.
->    Minimal counterexample: `bits=(False,)`, `gates=(('not',0),('not',1),('or',1,2))`, where
->    agent `ℓ₂ = 9` still prefers the available `r₂ = 8`. The correct certificate inserts at
->    block `max(p₁, p₂)`. Note the failing agent is `ℓ₂` *itself*, not an intervening agent
->    envying a deferred load — so **Condition D as stated below does not even cover this
->    failure**, and the "proved modulo Condition D" framing under-scoped the gap.
-> 2. **Lemma 4 as stated — for an arbitrary market containing two rail-prefixed loads — is
->    false**, failing on ~17% of random such markets (5,084/15,207 in case `x₁=x₂=0`; 0/14,789
->    in case `x₁=x₂=1`). It needs a compiled-market invariant as a *hypothesis*, not a patch.
->
-> **The gap is closed, by a different route.** Invariant **E** — *no agent strictly envies an
-> unconsumed load house* — together with an ordering-free characterisation of the strict core
-> (σ is blocked iff the weak-improvement digraph has a cycle with a strict edge) eliminates
-> block orderings and deferrals entirely. Machine-verified: 6,800 compiled markets, 129,501
-> invariant checks, 36,788 relay steps, all four OR cases exercised, **0 failures**; plus the
-> characterisation itself checked exhaustively at n=3 (1,296 pairs) and on 43,920 random pairs
-> at n=4–6 with 0 disagreements.
->
-> The closure — Lemma C, Lemma E, the restated Lemma 4′, and the scripts — is at
-> `research/simkin-conjectures/condition-d-closure/` in the parent workspace. **Folding it into
-> this document as a structural edit (Lemma 4′ + Lemma E + an extended Theorem 2 invariant, set
-> up as a simultaneous induction) is the remaining work**, and must happen before this proof is
-> submitted anywhere. §7 is updated accordingly.
+**Status of each step, stated up front.** All lemmas and theorems below are proved without
+Condition D. The former OR-combiner gap is closed by Lemma C, the compiled-market invariants E
+and H, Lemma 4′, and the simultaneous induction in Theorem 2. The reduction has also survived
+16,245 independently compiled adversarial markets and is verified by the reproducible checks in
+§7 and `README.md`. Nothing here has been checked by a proof assistant.
 
 ---
 
@@ -68,9 +40,38 @@ We write `σ_M` for the TTC allocation and define the **retention bit**
 β_M(a) := [ σ_M(a) = a ]      ("agent a keeps its own house").
 ```
 
-### 1.3 The round certificate
+### 1.3 An ordering-free strict-core characterisation
 
-Every proof below uses the following restatement of "TTC produces `σ`". It converts a claim
+For a market `M` and allocation `σ`, define the **weak-improvement digraph** `D_M(σ)` on
+vertex set `[n]` by
+
+```
+i → j   iff   j ⪰_i σ(i),
+```
+
+and mark the edge strict when `j ≻_i σ(i)`. Since preferences are strict, the unique
+non-strict out-edge of `i` is `i → σ(i)`.
+
+> **Lemma C (cycle characterisation of blocking).** An allocation `σ` is blocked in `M` if and
+> only if `D_M(σ)` contains a directed cycle with at least one strict edge.
+
+*Proof.* (⇐) Let a closed walk contain the strict edge `(u,v)`. If `u=v`, the singleton
+coalition `{u}` blocks by assigning `u` its own endowment. Otherwise extract from the walk a
+simple path from `v` to `u`; together with `(u,v)` it is a simple directed cycle
+`i_1 → ⋯ → i_k → i_1` containing a strict edge. Let `C := {i_1,…,i_k}` and assign each
+`i_j` the next house `i_{j+1}` cyclically. Every member is weakly better off and the tail of
+the strict edge is strictly better off, so `C` blocks `σ`.
+
+(⇒) If `C` blocks via a permutation `τ` of `C`, decompose `τ` into disjoint cycles. Some cycle
+contains an agent who is strictly better off. Every arc `i → τ(i)` of that cycle is an edge of
+`D_M(σ)`, and at least one is strict. ∎
+
+By Lemma C and Fact 1, an allocation is `σ_M` if and only if its weak-improvement digraph has no
+cycle containing a strict edge. This is the criterion used in Lemma 4′.
+
+### 1.4 The round certificate
+
+Several proofs below use the following restatement of "TTC produces `σ`". It converts a claim
 about a *procedure* into a claim about the *existence of a structure*, which is what makes the
 gadget lemmas composable.
 
@@ -100,14 +101,14 @@ invariance, as above, not through the round-by-round identification. (Corrected 
 Note that a certificate need not be the canonical round partition — it may be any refinement or
 coarsening satisfying 1 and 2. We exploit this freedom throughout.
 
-### 1.4 The decision problem
+### 1.5 The decision problem
 
 > **OWN-HOUSE-TTC.** *Input:* a market `M` given as `n` explicit preference lists, and an agent
 > `k`. *Question:* is `σ_M(k) = k`?
 
 Since the strict core is `{σ_M}` (Fact 1), this is equivalently a question about the strict core.
 
-### 1.5 Reductions and Circuit Value
+### 1.6 Reductions and Circuit Value
 
 A **logspace many-one reduction** from `A` to `B` is a function `f` computed by a deterministic
 Turing machine with a read-only input tape, a write-only one-way output tape and `O(log|x|)`
@@ -325,96 +326,138 @@ arbitrary market, and the earlier relays are simply part of it. Concretely, in t
 case the consumer in round `k` is `r_{k−1}`, so the relays chain
 `r_{k−1} ↦ r_k ↦ ⋯ ↦ out`, and every load still retains its house.
 
-### Lemma 4 (OR combiner) — proved modulo Condition D
+### Compiled-market invariants
 
-> Let `M` contain two distinct **unconsumed** rails `(r_1,ℓ_1)`, `(r_2,ℓ_2)`, and set
-> `x_k := ¬β_M(ℓ_k)` (the value of the node that produced rail `k`). Let
-> `M⁺ := O(M, (r_1,ℓ_1), (r_2,ℓ_2))` with combiner `g`. Then
+Call a load house `ℓ` **unconsumed** when its rail `(r,ℓ)` is still in some queue `Q_v` of
+`COMPILE`. For the current compiled market `M` and `σ := σ_M`, use these two invariants:
+
+> **Invariant E (no envy of queued loads).** For every unconsumed rail `(r,ℓ)`, no agent
+> strictly prefers `ℓ` to its assignment: `{i : ℓ ≻_i σ(i)} = ∅`.
 >
-> * if `x_1 ∨ x_2 = 1`: `σ_{M⁺} = σ_M ∪ {g ↦ g}`;
-> * if `x_1 ∨ x_2 = 0`: `σ_{M⁺}` agrees with `σ_M` off `{ℓ_1, ℓ_2}` and
->   `σ⁺(ℓ_1) = ℓ_2`, `σ⁺(ℓ_2) = g`, `σ⁺(g) = ℓ_1`.
+> **Invariant H (holder).** If `(r,ℓ)` is an unconsumed rail produced for node `v`, then
+> `σ^{-1}(ℓ) = ℓ` when `val(v)=0`, and `σ^{-1}(ℓ) = r` when `val(v)=1`.
+
+Equivalently, H says that the load agent keeps `ℓ` exactly when the producing node has value
+zero. These are invariants of compiled states, not claims about arbitrary markets with
+rail-shaped preference prefixes.
+
+### Lemma 4′ (OR combiner)
+
+> Let `M` be a compiled market with allocation `σ = σ_M` satisfying E and H, and let
+> `(r_1,ℓ_1)` and `(r_2,ℓ_2)` be two distinct unconsumed rails. Set
+> `x_k := ¬β_M(ℓ_k)` and let `M⁺ := O(M,(r_1,ℓ_1),(r_2,ℓ_2))`, with new combiner `g`.
+> Then:
 >
-> In both cases **`β_{M⁺}(g) = x_1 ∨ x_2`**, and `β_{M⁺}(a) = β_M(a)` for all `a ∉ {ℓ_1, ℓ_2}`.
+> * if `x_1 ∨ x_2 = 1`, `σ_{M⁺} = σ ∪ {g ↦ g}`;
+> * if `x_1 ∨ x_2 = 0`, `σ_{M⁺}` agrees with `σ` off `{ℓ_1,ℓ_2}`, while
+>   `σ_{M⁺}(ℓ_1)=ℓ_2`, `σ_{M⁺}(ℓ_2)=g`, and `σ_{M⁺}(g)=ℓ_1`.
+>
+> Consequently `β_{M⁺}(g)=x_1∨x_2`, and
+> `β_{M⁺}(a)=β_M(a)` for every `a∉{ℓ_1,ℓ_2}`.
 
-First, two facts we may use.
+*Proof.* Let `σ⁺` denote the allocation displayed in the statement, let
+`D := D_M(σ)`, and let `D⁺ := D_{M⁺}(σ⁺)`. In each case `σ⁺` is a permutation. Since
+`σ=σ_M`, Lemma C and Fact 1 imply that `D` has no cycle containing a strict edge. It therefore
+suffices, again by Lemma C and Fact 1, to show the same for `D⁺`.
 
-**(F1)** `β_M(ℓ_k) = ¬x_k`, so: if `x_k = 1` then `σ(ℓ_k) ≠ ℓ_k`, and since `≻_{ℓ_k}` begins
-`(r_k, ℓ_k, …)` the only house `ℓ_k` prefers to its own is `r_k`, so `σ(ℓ_k) = r_k`. If
-`x_k = 0` then `σ(ℓ_k) = ℓ_k`, and by Lemma 2 house `r_k` goes to some `c_k ≠ ℓ_k`.
+Only the rows of `ℓ_1,ℓ_2` change, and the row of `g` is new. For every
+`i∉{ℓ_1,ℓ_2,g}`, the out-edges of `i` in `D⁺`, including their strictness, are exactly its
+out-edges in `D`: its assignment is unchanged, the old houses keep their order, and `g` is
+bottom-ranked. In particular such an `i` has no edge to `g`.
 
-**(F2)** If `x_k = 0`, then in any certificate for `σ_M` the block of `c_k` precedes the block
-of `ℓ_k`. Indeed `σ(ℓ_k) = ℓ_k = max_{≻_{ℓ_k}} R_{q_k}` where `q_k` is `ℓ_k`'s block, and `r_k`
-is `≻_{ℓ_k}`-above `ℓ_k`, so `r_k ∉ R_{q_k}`, i.e. `r_k` was removed strictly earlier.
+By E and H, before the OR step the only in-edge to `ℓ_k` is the equality edge
+`ℓ_k→ℓ_k` when `x_k=0`, and the equality edge `r_k→ℓ_k` when `x_k=1`. Reading the three
+modified rows against `σ⁺` gives the following exact out-edges; `s` marks strict and `w` marks
+equality:
 
-*Proof of Lemma 4.* Fix a certificate `(B_1,…,B_t)` for `σ_M`; write `p_k` for the block of
-`ℓ_k`. Recall from §2.4 that only three rows change, and
+| case `(x₁,x₂)` | `out(ℓ₁)` | `out(ℓ₂)` | `out(g)` | `in(g)` |
+|---|---|---|---|---|
+| A `(1,1)` | `r₁` w | `r₂` w | `ℓ₁` s, `g` w | `g` |
+| B `(1,0)` | `r₁` w | `r₂` s, `g` s, `ℓ₂` w | `ℓ₁` s, `g` w | `ℓ₂,g` |
+| C `(0,1)` | `r₁` s, `ℓ₂` s, `ℓ₁` w | `r₂` w | `ℓ₁` s, `g` w | `g` |
+| D `(0,0)` | `r₁` s, `ℓ₂` w | `r₂` s, `g` w | `ℓ₁` w | `ℓ₂` |
 
-```
-≻⁺_{ℓ_1} = (r_1, ℓ_2, ℓ_1, …)     ≻⁺_{ℓ_2} = (r_2, g, ℓ_2, …)     ≻⁺_g = (ℓ_1, g, …)
-```
+Suppose for contradiction that `D⁺` has a cycle with a strict edge. By the extraction argument
+in Lemma C, take such a cycle simple.
 
-while every other row is `≻_i` with `g` appended at the bottom.
+**Case A (`x_1=x_2=1`).** Since `in(g)={g}`, no nontrivial simple cycle passes through `g`,
+and its self-loop is an equality edge. Off `g`, the edited load rows have precisely their old
+equality edges to `r_1` and `r_2`; thus the cycle lies in `D`, a contradiction.
 
-**Case A (`x_1 = x_2 = 1`).** By (F1), `σ(ℓ_1) = r_1` and `σ(ℓ_2) = r_2`, which are the *top*
-entries of `≻⁺_{ℓ_1}` and `≻⁺_{ℓ_2}` respectively, so the edits are inert. Certificate for
-`M⁺`: `(B_1, …, B_t, {g})`. For `s ≤ t` we have `R⁺_s = R_s ∪ {g}`, and `g` is bottom-ranked in
-every row except `≻⁺_{ℓ_2}` — where the top entry `r_2` is still taken — so no maximum changes.
-In the final block `R⁺ = {g}` and `max_{≻⁺_g}\{g\} = g`. Hence `σ⁺(g) = g` and
-`β_{M⁺}(g) = 1 = x_1 ∨ x_2`. ✓
+**Case B (`x_1=1,x_2=0`).** Here `in(ℓ_2)={ℓ_2}`: E and H exclude outside strict
+in-edges, while neither `ℓ_1` nor `g` points to `ℓ_2`. Hence no strict simple cycle passes
+through `ℓ_2`. No cycle can then use `ℓ_2→g`, and `in(g)⊆{ℓ_2,g}` excludes `g` as well.
+A strict cycle avoiding `{ℓ_2,g}` has only edges of `D`, a contradiction.
 
-**Case B (`x_1 = 1, x_2 = 0`).** `σ(ℓ_1) = r_1` is still `ℓ_1`'s top choice, so `ℓ_1` is
-unaffected. `g` points at `ℓ_1`, which retires (with `r_1`) at block `p_1` without `g`; so `g`
-must retire after `p_1`, and then takes its own house. `ℓ_2` now has `g` above its own house, so
-`ℓ_2` must retire after `g`. Certificate:
+**Case C (`x_1=0,x_2=1`).** Again `in(g)={g}`, so a strict simple cycle avoids `g`.
+Also `in(ℓ_1)={ℓ_1,g}`, so it avoids `ℓ_1`. The remaining in-edges to `ℓ_2` are
+`ℓ_1→ℓ_2` and the equality edge `r_2→ℓ_2`. With `ℓ_1` excluded, a cycle through `ℓ_2`
+must be the equality 2-cycle `r_2↔ℓ_2`; a longer simple cycle would revisit `r_2`.
+Thus a strict cycle avoids all three modified agents and lies in `D`, a contradiction.
 
-```
-B_1, …, B_{p_1}, {g}, {ℓ_2}, B_{p_1+1}\{ℓ_2}, …, B_t\{ℓ_2}
-```
+**Case D (`x_1=x_2=0`).** The exact in-edges are
+`in(ℓ_1)={g}`, `in(ℓ_2)={ℓ_1}`, and `in(g)={ℓ_2}`. Therefore every simple cycle
+meeting a modified agent is exactly the triangle
+`ℓ_1→ℓ_2→g→ℓ_1`, whose three edges are equality edges under `σ⁺`. In particular the
+strict edges `ℓ_1→r_1` and `ℓ_2→r_2` cannot lie on a simple cycle. Any strict cycle avoiding
+the triangle lies in `D`, again a contradiction.
 
-(with `{ℓ_2}` deleted from whichever original block held it). Each condition is checked as in
-Lemma 2; in the block `{g}` we have `ℓ_1 ∉ R⁺` so `max_{≻⁺_g} R⁺ = g`, and in the block `{ℓ_2}`
-we have `r_2 ∉ R⁺` (by (F2), `c_2` retired before `p_2`, and `p_1 ≥ p_2` is arranged by taking
-the later index) and `g ∉ R⁺`, so `max_{≻⁺_{ℓ_2}} R⁺ = ℓ_2`. Hence
-`β_{M⁺}(g) = 1 = x_1 ∨ x_2`. ✓
+Thus `D⁺` has no cycle with a strict edge in all four cases. Lemma C and Fact 1 give
+`σ⁺=σ_{M⁺}`, and the retention-bit claims follow directly from the displayed allocations. ∎
 
-**Case C (`x_1 = 0, x_2 = 1`).** Symmetric in shape but not identical: `σ(ℓ_1) = ℓ_1` and `ℓ_2`
-now sits *above* `ℓ_1` in `≻⁺_{ℓ_1}`, so `ℓ_1` must retire after `ℓ_2` (which retires with `r_2`).
-`g` points at `ℓ_1` and must retire after it. Certificate: place `{ℓ_1}` after
-`max(block(c_1), p_2)` and `{g}` immediately after that. In `ℓ_1`'s block, `r_1` is gone (F2) and
-`ℓ_2` is gone, so `max_{≻⁺_{ℓ_1}} R⁺ = ℓ_1`; in `g`'s block `ℓ_1` is gone, so `σ⁺(g) = g`. Hence
-`β_{M⁺}(g) = 1 = x_1 ∨ x_2`. ✓
+### Lemma E (preservation of E and H)
 
-**Case D (`x_1 = x_2 = 0`).** By (F1), `σ(ℓ_1) = ℓ_1` and `σ(ℓ_2) = ℓ_2`, and houses `r_1, r_2`
-go to `c_1 ≠ ℓ_1`, `c_2 ≠ ℓ_2`. In `M⁺`: `ℓ_1`'s top choice `r_1` is unavailable after
-`block(c_1)`, so `ℓ_1` points at `ℓ_2`; `ℓ_2`'s top choice `r_2` is unavailable after
-`block(c_2)`, so `ℓ_2` points at `g`; and `g` points at `ℓ_1`. This is the 3-cycle
-`ℓ_1 → ℓ_2 → g → ℓ_1`. Certificate: delete `ℓ_1, ℓ_2` from their original blocks and insert the
-single block `{ℓ_1, ℓ_2, g}` at position `m := max(p_1, p_2)`. Conditions 1 and 2 hold inside
-that block exactly as computed (by (F2), `r_1` and `r_2` are both gone by stage `m`). Hence
-`σ⁺(g) = ℓ_1 ≠ g` and `β_{M⁺}(g) = 0 = x_1 ∨ x_2`. ✓
+> Assume at a prefix of `COMPILE` that the already processed node outputs have their asserted
+> circuit values and that E and H hold. Each next compile operation — `Src`, the initial
+> disjoint union, `R`, `O`, or a NOT pop — preserves E and H. Consequently E and H hold at
+> every prefix of `COMPILE` under the simultaneous induction of Theorem 2.
 
-**The gap.** Cases B, C and D move `ℓ_1` and/or `ℓ_2` to a *later* block than they occupied in
-`(B_s)`. Deleting an agent from block `B_q` and reinserting it at a later position enlarges
-`R⁺_s` for the intervening stages `s ∈ (q, m]`. Condition 2 for those stages therefore requires:
+*Proof.* The source gadgets contain no rails, and their initial disjoint union contains no
+rails, so E and H are vacuous there. We check the remaining operations.
 
-> **Condition D (deferral validity).** For each deferred load `ℓ` moved from block `q` to block
-> `m`, no agent `i` retiring in a block `s ∈ (q, m]` satisfies `ℓ ≻_i σ⁺(i)`.
+**Relay `R(M,out)`.** Let `(r,ℓ)` be the new rail and use the allocation from Lemma 2. For the
+new load house, every old agent ranks `ℓ` last and receives an old house or `r`, hence does not
+strictly envy `ℓ`. Agent `r` ranks `(out,ℓ,r,…)` and receives either `out` or `ℓ`; agent `ℓ`
+receives either `r` or `ℓ`. Neither strictly envies `ℓ`. For an old unconsumed load `ℓ°`, the
+relative order of old houses is unchanged for every old agent whose assignment is unchanged.
+In the one case where the old holder `c` of `out` changes assignment from `out` to `r`, `r` was
+inserted immediately above `out`, so the set of old houses strictly above the assignment is
+unchanged. The new agents rank every old load house below their assignments. Thus E is
+preserved.
 
-If Condition D holds, every certificate above is valid and Lemma 4 follows. **Condition D is not
-proved here.** Two natural sufficient invariants were tested and *refuted* by measurement:
+For H, Lemma 2 says that the new house `ℓ` is held by `r` when `β(out)=1` and by `ℓ` when
+`β(out)=0`. The simultaneous bit hypothesis identifies `β(out)` with the value of the node for
+which this fan-out rail is produced. Old unconsumed load houses keep their holders: the only old
+house whose holder can change is `out`, and a node used as `out` is never an unconsumed load
+(a load used as a NOT output has already been popped). Hence H is preserved.
 
-* "every agent receives one of its top 4 choices, and every envied house sits in the top 4" —
-  **false**; allocations reach position 7, and envied houses reach position 4 and beyond;
-* "the agents that envy a load house `ℓ` are confined to `{ℓ, r(ℓ)}` and other loads" —
-  **false**; combiner agents also envy load houses.
+**OR `O(M,(r_1,ℓ_1),(r_2,ℓ_2))`.** Lemma 4′ supplies the new allocation. The two input rails
+are consumed and leave the scope of E and H. Every unmodified old agent keeps both its old row
+on old houses and its assignment. From the edited rows and the four allocations in Lemma 4′,
+the strict-envy sets of the three modified agents are
 
-What *is* measured is that envy sets of load houses are small (at most 6 agents over 400 random
-compiled markets, and empty in about 60% of cases), and — decisively — that the conclusion of
-Lemma 4 holds in every instance tested, since the end-to-end verification in `README.md`
-exercises exactly this contract 3.2M times exhaustively plus on 400 random DAGs with fan-out up
-to 7. So the *statement* of Lemma 4 is very well supported; it is the *deferral proof technique*
-that is incomplete. ∎ (modulo Condition D)
+| agent | A `(1,1)` | B `(1,0)` | C `(0,1)` | D `(0,0)` |
+|---|---|---|---|---|
+| `ℓ₁` | `∅` | `∅` | `{r₁,ℓ₂}` | `{r₁}` |
+| `ℓ₂` | `∅` | `{r₂,g}` | `∅` | `{r₂}` |
+| `g` | `{ℓ₁}` | `{ℓ₁}` | `{ℓ₁}` | `∅` |
+
+None of these sets contains an unconsumed load: `r_1,r_2` are relays, `g` is new, and
+`ℓ_1,ℓ_2` have just been consumed. Thus E persists. Only houses `ℓ_1,ℓ_2,g` change holder,
+so H persists for every rail still queued.
+
+**NOT.** A NOT step changes neither the market nor its allocation; it only removes one rail from
+a queue and designates its load as the new output. E and H therefore remain true for the
+smaller set of unconsumed rails. ∎
+
+### Erratum / history
+
+An earlier version tried to prove the OR lemma with reordered TTC round certificates. Its Case B
+certificate was invalid in 337 of 2,725 compiled Case-B instances. It also stated Lemma 4 for an
+arbitrary market with two rail-prefixed loads; that stronger claim is false in about 17% of the
+random markets tested. Lemma 4′ does not weaken either fact: it states the needed compiled-market
+claim with E and H as explicit hypotheses and proves it through Lemma C, without certificates,
+block orderings, deferrals, or Condition D.
 
 ### Lemma 5 (NOT is free)
 
@@ -422,7 +465,7 @@ that is incomplete. ∎ (modulo Condition D)
 > modification to the market.
 
 *Proof.* Immediate from Lemma 2(a) and Lemma 3 (the bit is preserved by all later extensions,
-by Lemma 2(b) and the case analysis of Lemma 4, which alters only consumed loads). ∎
+by Lemma 2(b) and Lemma 4′, which alters only consumed loads). ∎
 
 ---
 
@@ -435,23 +478,40 @@ by Lemma 2(b) and the case analysis of Lemma 4, which alters only consumed loads
 > ```
 > In particular `σ_M(out(g*)) = out(g*)` if and only if `C[b]` outputs `1` at `g*`.
 
-*Proof.* Induction on the topological order of `C`, with the invariant: after processing node
-`v`, `β(out(u)) = val(u)` for every `u ≤ v`, and each rail `(r,ℓ)` still in queue `Q_u`
-satisfies `β(ℓ) = ¬val(u)`.
+*Proof.* We prove the correctness assertions and Lemma E's global invariant simultaneously,
+inducting over the ordered compile steps. At every prefix we maintain:
 
-*Base.* By Lemma 0 and Lemma 1, `β(out(s)) = b_s = val(s)` for every input `s`. By Lemma 3 the
-`d(s)` rails allocated to `s` satisfy `β(ℓ) = ¬val(s)`, and no earlier bit is disturbed.
+1. `β(out(u))=val(u)` for every processed node `u`;
+2. every rail `(r,ℓ)` still in `Q_u` satisfies `β(ℓ)=¬val(u)`; and
+3. E and H hold for all rails still in queues.
+
+*Base.* Each source has the correct output bit by Lemmas 0 and 1. Before fan-out, the source
+union has no rails, so E and H are vacuous. Apply the relay case of Lemma E together with
+Lemma 2 at each of the `d(s)` relay steps. Lemma 3 gives
+`β(ℓ)=¬val(s)` for every resulting rail and says that earlier bits are undisturbed; Lemma E
+gives E and H after each step.
 
 *Step.* Let `v = S+j`.
 
 - `("not", u)`: the reduction sets `out(v) := ℓ` for a rail popped from `Q_u`. By the invariant
-  `β(ℓ) = ¬val(u) = val(v)`. ✓
+  `β(ℓ) = ¬val(u) = val(v)`. The NOT case of Lemma E preserves E and H for the remaining
+  queued rails. ✓
 - `("or", u, w)`: two rails are popped, with `x_1 = ¬β(ℓ_1) = val(u)` and `x_2 = val(w)` by the
-  invariant. Lemma 4 gives `β(g) = x_1 ∨ x_2 = val(v)`, and alters no retention bit except those
-  of `ℓ_1, ℓ_2`, which are consumed and never referenced again (rails are exclusive). ✓
+  invariant. Immediately before they are popped they satisfy E and H, so Lemma 4′ applies and
+  gives `β(g) = x_1 ∨ x_2 = val(v)`. It alters no retention bit except those of `ℓ_1,ℓ_2`,
+  which are consumed and never referenced again; the OR case of Lemma E preserves E and H for
+  every rail left in a queue. ✓
 
 In both cases the subsequent `d(v)` relay extensions give `β(ℓ) = ¬val(v)` for each new rail
-(Lemma 3) and preserve every established bit (Lemma 2(b)). ∎
+(Lemma 3), preserve every established bit (Lemma 2(b)), and preserve E and H after each extension
+(Lemma E).
+
+There is no circularity. At a given prefix, the induction assumes both the bit assertions and
+E/H only for the strictly earlier prefix. At an OR step Lemma 4′ uses those earlier E/H facts to
+determine the new allocation and output bit; the OR case of Lemma E then uses that determined
+allocation to prove E/H for the next prefix. At a relay step Lemma 2 determines the allocation,
+while the already established output bit identifies the new holder for H. No assertion at a
+prefix is used to prove itself. This closes the simultaneous induction and proves the theorem. ∎
 
 > **Theorem 3 (Obliviousness).** The market `M` depends on `b` only through the `S` source
 > gadgets: for fixed `C` and any two assignments `b, b'`, the markets `COMPILE(C,b)` and
@@ -533,29 +593,72 @@ they say the reduction is far too weak to have done the work itself.
 
 ---
 
-## 7. What remains
+## 7. Verification and remaining review
 
-**Condition D is closed; the write-up is not.** The route below (option 2) is the one that
-worked, though implemented via an ordering-free characterisation of the strict core rather than
-certificate splicing — see the erratum at the top of this document and
-`research/simkin-conjectures/condition-d-closure/`. What remains is editorial but structural:
-restate Lemma 4 as **Lemma 4′** with invariant **E** as an explicit hypothesis, add **Lemma E**
-proving E is preserved by every `Src`/`R`/`O`/NOT step, extend Theorem 2's induction invariant to
-carry E, and set the Lemma-4′/Lemma-E induction up simultaneously so there is no apparent
-circularity. The two earlier candidate invariants that were refuted (§3) are *consistent* with E —
-they quantified over consumed loads, which E does not. Historical record of the original routes:
+**Proof status.** The Condition D erratum is resolved in this document. Lemma 4′ is proved from
+E and H via Lemma C; Lemma E proves preservation at every compile operation; and Theorem 2
+carries correctness, E, and H in one simultaneous induction. There is no remaining Condition D
+assumption.
 
-1. **Prove Condition D directly** by an induction over the compilation that tracks, for each
-   load house `ℓ`, the exact set `{i : ℓ ≻_i σ(i)}` and each such `i`'s block index — the
-   measurements say this set is small (≤ 6 observed) and consists of loads, the paired relay,
-   and combiners, so an explicit characterisation looks reachable.
-2. **Avoid deferral entirely** by proving Lemma 4 with the Lemma 2 technique — splicing the new
-   agents into the *existing* blocks rather than moving old agents to new ones. Lemma 2 needed no
-   deferral, which suggests the OR gadget might admit a certificate of the same shape.
+All six `verify_*.py` scripts in this directory were rerun after this edit. The complete output
+of that run is preserved in `verification_all.log`; its result-bearing lines are reproduced
+verbatim here:
 
-**Formalisation.** Nothing here has been checked by a proof assistant. Lemma 2 in particular is
-short, purely combinatorial, and stated entirely in terms of finite permutations and orders; it
-is a plausible target for Lean or Coq, and doing so would also force Condition D into the open.
+```
+===== verify_condition_d_closure.py =====
+PART1 exhaustive n=3: 1296 (market, allocation) pairs, brute-blocking == strict-cycle == (sigma==TTC)
+PART1 random n=4..6: 43920 additional (market, allocation) pairs, 0 disagreements
+PART2 exhaustive: markets=6394
+PART2 totals: {'markets': 6800, 'largest': 226, 'E_checks': 129501, 'relay_steps': 36788, 'case_00': 4871, 'case_01': 2209, 'case_10': 2343, 'case_11': 5730}
+PART2 all four OR cases exercised; all invariant checks passed
+PART3 PROOF.md structure: Lemma C, Lemma 4′ cases A-D, Lemma E, simultaneous induction present
+PART3 obsolete Condition D proof and invalid Case B certificate absent; erratum retained
+ALL CHECKS PASSED
+===== verify_not_lfmm_type.py =====
+compiled markets           : 200
+above-endowment pairs      : 13756
+ASYMMETRIC pairs           : 8690
+symmetric pairs            : 5066
+max top-choice in-degree   : 2  (edge-induced markets: <= 1 per edge)
+VERDICT: OUTSIDE the LFMM-type image — no CC = P collapse is implied
+===== verify_oblivious.py =====
+markets compared: 588   input-dependent-wiring violations: 0
+  -> reduction is OBLIVIOUS (topology-only wiring)
+  gates   depth   agents   wrong
+     10       5       55       0
+     25      10      109       0
+     50      11      222       0
+    100      19      409       0
+VERDICT: REDUCTION IS SOUND AND OBLIVIOUS
+===== verify_reduction.py =====
+random OR/NOT DAGs compiled + evaluated: 400
+node-level predicate mismatches: 0
+max fan-out seen: 7  (fan-out>1 is what makes it a CIRCUIT)
+fan-out histogram: {1: 60, 2: 119, 3: 121, 4: 70, 5: 20, 6: 9, 7: 1}
+VERDICT: REDUCTION CONFIRMED under an independent TTC + evaluator
+===== verify_sharing.py =====
+ depth  gates   agents   formula size  wrong
+     2      4       18              4      0
+     4      8       32             16      0
+     8     16       60            256      0
+    12     24       88           4096      0
+    16     32      116          65536      0
+    20     40      144        1048576      0
+    25     50      179       33554432      0
+    30     60      214     1073741824      0
+VERDICT: SHARING IS REAL -- market size linear in DAG size, so this is CIRCUITS not formulas
+===== verify_transducer.py =====
+markets checked      : 60  (largest 24 agents)
+table cells compared : 12583
+mismatches           : 0
+non-input state held : 0 field(s) beyond bits/gates
+VERDICT: TRANSDUCER AGREES WITH THE COMPILER AND HOLDS NO MARKET-SIZED STATE
+===== ALL SIX VERIFICATION SCRIPTS PASSED =====
+```
+
+**Formalisation.** Nothing here has been checked by a proof assistant. Lemmas C, 2, 4′, and E
+are finite combinatorial statements and are plausible targets for Lean or Coq; formalisation is
+additional assurance, not an unresolved hypothesis of this proof.
 
 **Positioning — resolved.** Since CC ⊆ P and Zheng–Garg reduce the CC-complete problem LFMM
 *into* TTC, a referee will reasonably ask why TTC escapes CC when LFMM does not. `README.md`

@@ -1,0 +1,59 @@
+===== verify_condition_d_closure.py =====
+PART1 exhaustive n=3: 1296 (market, allocation) pairs, brute-blocking == strict-cycle == (sigma==TTC)
+PART1 random n=4..6: 43920 additional (market, allocation) pairs, 0 disagreements
+PART2 exhaustive: markets=6394
+PART2 totals: {'markets': 6800, 'largest': 226, 'E_checks': 129501, 'relay_steps': 36788, 'case_00': 4871, 'case_01': 2209, 'case_10': 2343, 'case_11': 5730}
+PART2 all four OR cases exercised; all invariant checks passed
+PART3 PROOF.md structure: Lemma C, Lemma 4′ cases A-D, Lemma E, simultaneous induction present
+PART3 obsolete Condition D proof and invalid Case B certificate absent; erratum retained
+ALL CHECKS PASSED
+===== verify_not_lfmm_type.py =====
+compiled markets           : 200
+above-endowment pairs      : 13756
+ASYMMETRIC pairs           : 8690
+symmetric pairs            : 5066
+max top-choice in-degree   : 2  (edge-induced markets: <= 1 per edge)
+
+VERDICT: OUTSIDE the LFMM-type image — no CC = P collapse is implied
+===== verify_oblivious.py =====
+=== OBLIVIOUSNESS: does the emitted market depend on intermediate values? ===
+markets compared: 588   input-dependent-wiring violations: 0
+  -> reduction is OBLIVIOUS (topology-only wiring)
+
+=== SCALE: deep circuits, correctness + size ===
+  gates   depth   agents   wrong
+     10       5       55       0
+     25      10      109       0
+     50      11      222       0
+    100      19      409       0
+
+VERDICT: REDUCTION IS SOUND AND OBLIVIOUS
+===== verify_reduction.py =====
+
+random OR/NOT DAGs compiled + evaluated: 400
+node-level predicate mismatches: 0
+max fan-out seen: 7  (fan-out>1 is what makes it a CIRCUIT)
+fan-out histogram: {1: 60, 2: 119, 3: 121, 4: 70, 5: 20, 6: 9, 7: 1}
+
+VERDICT: REDUCTION CONFIRMED under an independent TTC + evaluator
+===== verify_sharing.py =====
+ depth  gates   agents   formula size  wrong
+     2      4       18              4      0
+     4      8       32             16      0
+     8     16       60            256      0
+    12     24       88           4096      0
+    16     32      116          65536      0
+    20     40      144        1048576      0
+    25     50      179       33554432      0
+    30     60      214     1073741824      0
+
+VERDICT: SHARING IS REAL -- market size linear in DAG size, so this is CIRCUITS not formulas
+===== verify_transducer.py =====
+
+markets checked      : 60  (largest 24 agents)
+table cells compared : 12583
+mismatches           : 0
+non-input state held : 0 field(s) beyond bits/gates
+
+VERDICT: TRANSDUCER AGREES WITH THE COMPILER AND HOLDS NO MARKET-SIZED STATE
+===== ALL SIX VERIFICATION SCRIPTS PASSED =====
