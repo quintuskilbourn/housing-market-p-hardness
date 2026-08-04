@@ -3,11 +3,38 @@
 This document gives the reduction in full formal detail, together with proofs.
 
 **Status of each step, stated up front.** Lemmas 0–3 and Theorems 2–3 below are proved
-completely. **Lemma 4 (the OR combiner) is proved modulo one explicitly stated side condition,
-Condition D**, which is machine-checked but not proved here. Everything else is unconditional.
-The reduction as a whole is additionally verified end-to-end computationally (see `README.md`).
-Closing Condition D is the remaining work for a self-contained proof; §7 says exactly what it
-would take.
+completely. Everything else is unconditional. The reduction as a whole is additionally verified
+end-to-end computationally (see `README.md`).
+
+> ### ⚠ Erratum (2026-08-04) — §3 Lemma 4 as written below is wrong, and its stated gap was mis-scoped
+>
+> An adversarial verification run found two defects in the **written proof** of Lemma 4. The
+> **theorem is unaffected** — no counterexample to the reduction exists in 16,245 independently
+> compiled adversarial markets — but this section must not be relied on as it stands.
+>
+> 1. **The Case B certificate displayed in §3 is invalid**, in 337 of 2,725 Case-B instances.
+>    Minimal counterexample: `bits=(False,)`, `gates=(('not',0),('not',1),('or',1,2))`, where
+>    agent `ℓ₂ = 9` still prefers the available `r₂ = 8`. The correct certificate inserts at
+>    block `max(p₁, p₂)`. Note the failing agent is `ℓ₂` *itself*, not an intervening agent
+>    envying a deferred load — so **Condition D as stated below does not even cover this
+>    failure**, and the "proved modulo Condition D" framing under-scoped the gap.
+> 2. **Lemma 4 as stated — for an arbitrary market containing two rail-prefixed loads — is
+>    false**, failing on ~17% of random such markets (5,084/15,207 in case `x₁=x₂=0`; 0/14,789
+>    in case `x₁=x₂=1`). It needs a compiled-market invariant as a *hypothesis*, not a patch.
+>
+> **The gap is closed, by a different route.** Invariant **E** — *no agent strictly envies an
+> unconsumed load house* — together with an ordering-free characterisation of the strict core
+> (σ is blocked iff the weak-improvement digraph has a cycle with a strict edge) eliminates
+> block orderings and deferrals entirely. Machine-verified: 6,800 compiled markets, 129,501
+> invariant checks, 36,788 relay steps, all four OR cases exercised, **0 failures**; plus the
+> characterisation itself checked exhaustively at n=3 (1,296 pairs) and on 43,920 random pairs
+> at n=4–6 with 0 disagreements.
+>
+> The closure — Lemma C, Lemma E, the restated Lemma 4′, and the scripts — is at
+> `research/simkin-conjectures/condition-d-closure/` in the parent workspace. **Folding it into
+> this document as a structural edit (Lemma 4′ + Lemma E + an extended Theorem 2 invariant, set
+> up as a simultaneous induction) is the remaining work**, and must happen before this proof is
+> submitted anywhere. §7 is updated accordingly.
 
 ---
 
@@ -56,12 +83,19 @@ gadget lemmas composable.
 >
 > We call `(B_1, …, B_t)` a **certificate** for `σ`.
 
-*Proof.* (⇒) The TTC rounds themselves satisfy 1 and 2 by construction. (⇐) Given such a
-partition, induct on `s`: at the start of round `s` of TTC on `M` the remaining set is `R_s`
-(inductive hypothesis), every `i ∈ B_s` points at `σ(i) ∈ B_s` by 2, and by 1 the restriction
-`σ|_{B_s}` is a permutation of `B_s`, so `B_s` is a disjoint union of cycles of the pointing
-graph, all of which TTC removes; no agent outside `B_s` lies on a cycle contained in `B_s`.
-Hence TTC assigns exactly `σ|_{B_s}` and proceeds with `R_{s+1}`. ∎
+*Proof.* (⇒) The TTC rounds themselves satisfy 1 and 2 by construction.
+
+(⇐) Given such a partition, induct on `s`, using Fact 1's invariance of the TTC outcome under the
+order in which cycles are removed. Suppose TTC is run on the remaining set `R_s` (true for `s=1`,
+where `R_1 = [n]`). By 2, every `i ∈ B_s` points at `σ(i)`, and by 1 the restriction `σ|_{B_s}` is
+a permutation of `B_s`; hence `B_s` is a disjoint union of cycles of the pointing graph on `R_s`.
+By Fact 1 we may choose to remove exactly these cycles first, which assigns `σ|_{B_s}` and leaves
+`R_{s+1}`. Repeating gives `σ`.
+
+**Note.** The naive form of this induction — "at the start of round `s` of TTC the remaining set
+is `R_s`" — is *false* for a coarsened certificate, since actual TTC also removes cycles lying
+inside later blocks in the same round. The argument must go through cycle-removal-order
+invariance, as above, not through the round-by-round identification. (Corrected 2026-08-04.)
 
 Note that a certificate need not be the canonical round partition — it may be any refinement or
 coarsening satisfying 1 and 2. We exploit this freedom throughout.
@@ -501,9 +535,15 @@ they say the reduction is far too weak to have done the work itself.
 
 ## 7. What remains
 
-**Closing Condition D.** What is needed is a structural invariant of *compiled* markets strong
-enough to justify the deferrals in Lemma 4 Cases B–D. Two candidate invariants have been
-refuted (§3, Lemma 4), so the right statement is still open. Two routes look plausible:
+**Condition D is closed; the write-up is not.** The route below (option 2) is the one that
+worked, though implemented via an ordering-free characterisation of the strict core rather than
+certificate splicing — see the erratum at the top of this document and
+`research/simkin-conjectures/condition-d-closure/`. What remains is editorial but structural:
+restate Lemma 4 as **Lemma 4′** with invariant **E** as an explicit hypothesis, add **Lemma E**
+proving E is preserved by every `Src`/`R`/`O`/NOT step, extend Theorem 2's induction invariant to
+carry E, and set the Lemma-4′/Lemma-E induction up simultaneously so there is no apparent
+circularity. The two earlier candidate invariants that were refuted (§3) are *consistent* with E —
+they quantified over consumed loads, which E does not. Historical record of the original routes:
 
 1. **Prove Condition D directly** by an induction over the compilation that tracks, for each
    load house `ℓ`, the exact set `{i : ℓ ≻_i σ(i)}` and each such `i`'s block index — the
@@ -543,5 +583,5 @@ lemma, with the key function tabulated, is required before the result is submitt
   1975.
 - X. Zheng and V. K. Garg, *Parallel and Distributed Algorithms for the Housing Allocation
   Problem*, OPODIS 2019, LIPIcs 153, 23:1–23:16. doi:10.4230/LIPIcs.OPODIS.2019.23
-- C.-C. Chiang, I. Damgård, C. Orlandi, D. Pancholi and M. Simkin, *Securely Computing One-Sided
+- J. H.-Y. Chiang, I. Damgård, C. Orlandi, M. Pancholi and M. Simkin, *Securely Computing One-Sided
   Matching Markets*, Financial Cryptography 2025. ePrint 2024/1657.

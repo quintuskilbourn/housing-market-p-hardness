@@ -13,18 +13,24 @@ and left that problem open since 1984.
 
 This also answers a question posed explicitly by Zheng and Garg (OPODIS 2019), who proved the
 problem CC-hard and asked whether it is CC-complete *"or can we show that it is P-complete?"*
-Their CC-hardness already covers this exact predicate, so the delta here is precisely the
-**CC-hard → P-hard upgrade** — see [What is new here](#relation-to-prior-work).
+Their CC-hardness is immediately derivable for this exact predicate, so the delta here is
+precisely the **CC-hard → P-hard upgrade** — see [What is new here](#relation-to-prior-work).
 
 **[→ The formal reduction, with proofs, is in `PROOF.md`.](PROOF.md)**
 
-**Status:** the reduction is given in full formal detail in `PROOF.md`. The construction, the
-relay lemma, fan-out, correctness, obliviousness and logspace-computability are proved
-unconditionally; the OR-combiner lemma is proved modulo one explicitly stated side condition
-(Condition D), which is machine-checked but not proved. Independently, the reduction is verified
-end-to-end computationally (below). Nothing is checked by a proof assistant. A separate
-positioning question is open — see [Open item](#open-item). Feedback and refutation attempts
-welcome.
+**Status (updated 2026-08-04 after an adversarial verification run).** The theorem stands: no
+counterexample exists in 16,245 independently compiled adversarial markets, including full
+strict-core enumeration for n ≤ 7. The construction, relay lemma, fan-out, correctness,
+obliviousness and logspace-computability are proved. **The written proof of the OR-combiner
+lemma has a known defect and is being rewritten** — see the erratum at the top of
+[`PROOF.md`](PROOF.md). In short: its displayed Case B certificate is invalid, and Lemma 4 as
+stated needs a compiled-market invariant as a hypothesis. **The underlying gap is closed** by an
+ordering-free strict-core characterisation plus invariant E (machine-verified: 6,800 markets,
+129,501 checks, 0 failures); folding that closure into `PROOF.md` is the remaining work.
+
+Nothing is checked by a proof assistant, and logspace uniformity rests on an argument plus
+testing rather than a machine-checked bound. **Not ready for submission.** Feedback and
+refutation attempts welcome.
 
 ---
 
@@ -70,7 +76,8 @@ cannot work.** An agent has a fixed strict preference order, so if it ranks inpu
 B it keeps pointing at A even once B becomes available — strict preferences force it to
 **commit** to one input rather than **race** between them. Under "early = TRUE", `max` is AND and
 is buildable with a single agent; `min` is OR and is not. We verified this exhaustively over
-15,552,000 gadget configurations for the relevant interfaces. Since Circuit Value needs both
+15,552,000 gadget configurations for the relevant interfaces — a figure from the larger search
+harness, not reproducible from this repository. Since Circuit Value needs both
 gates, the timing route is dead.
 
 The fix is to encode the bit as **which house an agent receives**, not when it retires. A
@@ -127,8 +134,10 @@ produces strict preferences, so it already lives in this setting.
 bridge for *this exact predicate* — *"an edge e = (u,v) ∈ E is in M_lex if and only if agent a_u
 and a_v switch houses with each other in the core"* — so "agent keeps its own house" ⟺ "vertex
 unmatched in M_lex". Since VLFMM is CC-complete, **CC-hardness of the decision problem below is
-already in print.** The contribution of this repository is exactly the **CC-hard → P-hard
-upgrade**, and nothing more. That upgrade is not a routine strengthening: it cannot be obtained
+immediately derivable from in-print results** (composing their bridge sentence with
+CC-completeness of VLFMM, Lê–Cook–Ye [arXiv:1106.4142](https://arxiv.org/abs/1106.4142)), though
+the predicate-level statement appears verbatim nowhere. The contribution of this repository is
+exactly the **CC-hard → P-hard upgrade**, and nothing more. That upgrade is not a routine strengthening: it cannot be obtained
 by improving their reduction, because theirs reduces *from* the CC-complete LFMM and therefore
 caps at CC-hardness unless CC = P. It requires changing the source problem to Circuit Value.
 
@@ -139,7 +148,7 @@ CC ⊄ NC. P-hardness gives the standard conclusion directly. CC-hardness is als
 sounds, since **CCVP itself has a √n·polylog parallel algorithm** — a CC-complete problem can sit
 well below linear depth.
 
-**Independent corroboration.** Chiang, Damgård, Orlandi, Pancholi & Simkin, *Securely Computing
+**Independent corroboration.** J. H.-Y. Chiang, Damgård, Orlandi, M. Pancholi & Simkin, *Securely Computing
 One-Sided Matching Markets*, FC 2025 ([ePrint 2024/1657](https://eprint.iacr.org/2024/1657)),
 build TTC as an arithmetic circuit and achieve O(log n) multiplicative depth *per round*, but
 their Theorem 3 gives total depth **O(n log n)** because *"the TTC algorithm requires n rounds of
@@ -189,7 +198,7 @@ VERDICT: OUTSIDE the LFMM-type image — no CC = P collapse is implied
 ```
 
 Independent support that the hardness lives in the iteration: Chiang et al. parallelise
-cycle-finding *within* a round to O(log n) by repeated squaring, and still pay Θ(n log n) total.
+cycle-finding *within* a round to O(log n) by repeated squaring, and still pay O(n log n) total (FC 2025 Thm 3 is an upper bound; no matching lower bound is claimed there).
 
 ## Scope — the **strict** core, and a naming collision
 
@@ -199,10 +208,11 @@ This concerns the **strict** core throughout. Two distinct reasons to be pedanti
    larger set) the hardness does **not** transfer: measured directly, the decoded bit is not
    determined across the weak core of a compiled market.
 2. Schlotter, Biró & Fleiner (*Math. of OR*, [doi:10.1287/moor.2023.0092](https://doi.org/10.1287/moor.2023.0092))
-   prove that **Agent Trading in Core** is **NP-complete even for strict orders** — literally
-   "does agent *a* keep its own house" — but for the **weak** core. They explicitly note the
-   corresponding strict-core problems are tractable. Same English sentence, different theorem;
-   dropping "strict" makes this result look like a contradiction of theirs.
+   prove that **Agent Trading in Core** is **NP-complete even for strict orders** — but for the
+   **weak** core, and they explicitly note the corresponding strict-core problems are tractable.
+   Their predicate is *"does there exist a core allocation in which agent a trades"*: existential
+   over the core, and about trading rather than keeping. Adjacent enough to be confused with the
+   problem here; dropping "strict" makes the two look like they contradict.
 
 ## Reproducing
 
@@ -212,10 +222,12 @@ python3 verify_oblivious.py       # obliviousness + scale
 python3 verify_sharing.py         # circuits-not-formulas: doubling DAG to depth 30
 python3 verify_transducer.py      # logspace uniformity: transducer vs compiler, cell by cell
 python3 verify_not_lfmm_type.py   # the collapse test: markets are not LFMM-type, so no CC = P
+python3 verify_condition_d_closure.py  # the Condition D closure: characterisation + invariant E
 ```
 
-`weakcore.py` is the reference TTC and weak-core oracle used as referee throughout; it was
-itself validated against a brute-force strong-core computation before being trusted.
+`ttc.py` is the reference TTC implementation used as referee throughout (it is the file the
+larger harness calls `weakcore.py`; some in-repo docstrings still use the old name). It was
+validated against a brute-force strict-core computation before being trusted.
 
 ## Citation
 
