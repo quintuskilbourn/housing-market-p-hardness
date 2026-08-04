@@ -531,43 +531,148 @@ computation happens inside TTC. (`verify_oblivious.py` confirms this on 588 mark
 
 ## 5. Logspace computability
 
-> **Theorem 4.** `COMPILE` is computable in logarithmic space. Precisely, there is a
-> deterministic transducer with read-only access to `(C, b)` and `O(log|C|)` worktape that, on
-> query `(i, p)`, outputs the `p`-th house of agent `i`'s preference list; and the full output
-> can be streamed by iterating `(i,p)` in lexicographic order.
+For a row owner `i`, let its **birth row** be the row installed when `i` is created.  All later
+changes to that row are represented by an edit log.  We use three edit symbols:
 
-*Proof.* Three components, each in `O(log|C|)` space.
+```
+append(z)       append z at the bottom;
+before(z,a)     remove z if present, then put z immediately above a;
+after(z,a)      remove z if present, then put z immediately below a.
+```
 
-**(1) Agent layout.** Agent indices are assigned by `COMPILE` in a fixed order determined by
-topology alone: `2S` source agents, then `d(v)` rails per input `v` in increasing `v`, then, per
-gate `j` in order, one combiner if the gate is an OR, followed by `d(S+j)` rails. Given `i`,
-its role — source output / source auxiliary / relay / load / combiner — and its owning node are
-recovered by re-scanning the gate list and accumulating a running index. This needs one counter
-over gate indices and one over agents: `O(log|C|)` bits. Out-degrees `d(v)` are obtained by a
-second scan counting occurrences of `v` among gate inputs, again one counter.
+Thus `before` and `after` cover both insertion of a fresh house and the two moves in §2.4.
 
-**(2) Rail assignment.** The queues `Q_v` are FIFO, so the rail consumed by the `t`-th consumer
-of node `v` is the `t`-th rail allocated to `v`. Both `t` and the rail index are computed by
-counting occurrences during a scan, without materialising any queue.
+> **Lemma 6 (exact indexed row key).** Given `(C,b)`, an agent `i`, and a house `h`, the integer
+> key `K_i(h)` defined below from the birth-key and edit tables is computable by a deterministic
+> `O(log|C|)`-space machine.  It equals the number of houses above `h` in the final compiled
+> row.  Moreover
+> `K_i(h)<K_i(h')` if and only if the explicit compiler puts `h` above `h'` in row `i`.
 
-**(3) The preference list.** The row of agent `i` is specified in §2.3–§2.4 by a *ranking rule*
-rather than an explicit list: each candidate house `h` is assigned a key — a fixed-length tuple
-of small integers derived from the roles of `i` and `h`, the identity of the relevant `out`
-agents, and index order — such that `≻_i` is the increasing order of keys. The keys are
-comparable in logspace, so the `p`-th house is found by **rank-by-counting**: for each candidate
-`h` (outer loop), count how many `h'` have key strictly below that of `h` (inner loop); output
-the unique `h` whose count equals `p`. Two counters and two house indices suffice, so no array
-and no sorted list is ever stored. Space: `O(log|C|)`.
+*Proof.* We first give a non-circular definition of “occurs above.”  The following table is the
+complete base-key definition.  In it, `B_i(h)` is evaluated on the houses present in `i`'s birth
+row; `s` is a source index, `o` is the output to which a relay is attached, `r` is a relay,
+`ℓ=r+1` its load, `g` is a combiner, and `ℓ_1` is its left input load.  Cases are tested from
+top to bottom in each cell.
 
-Since the reduction is logspace-computable and, by Theorem 2, `C[b]` accepts iff the designated
-agent keeps its own house, this is a logspace many-one reduction from CVP to OWN-HOUSE-TTC. ∎
+| role of `i` | role data and top two source houses | base key `B_i(h)` |
+|---|---|---|
+| source output `i=2s` | `t=2s` if `b_s=1`, and `t=2s+1` if `b_s=0`; `u=4s+1-t` | `0` if `h=t`; `1` if `h=u`; `2+h` otherwise |
+| source auxiliary `i=2s+1` | `t=2s+1` if `b_s=1`, and `t=2s` if `b_s=0`; `u=4s+1-t` | `0` if `h=t`; `1` if `h=u`; `2+h` otherwise |
+| relay `i=r` | birth row `(o,ℓ,r,[0,r)\{o})` | `0` if `h=o`; `1` if `h=ℓ`; `2` if `h=r`; `3+h` otherwise |
+| load `i=ℓ=r+1` | birth row `(r,ℓ,[0,r))` | `0` if `h=r`; `1` if `h=ℓ`; `2+h` otherwise |
+| combiner `i=g` | birth row `(ℓ_1,g,[0,g)\{ℓ_1})` | `0` if `h=ℓ_1`; `1` if `h=g`; `2+h` otherwise |
 
-`transducer.py` implements exactly this indexed transducer, and `verify_transducer.py` checks it
-against the explicit compiler on 12,583 table cells over 60 markets (0 mismatches) and confirms
-by inspection of the object's instance dictionary that it retains no state beyond the input
-tapes. The space bound itself is a property of the algorithm, not something a Python program can
-measure; what is checked is the absence of market-sized state and the correctness of every
-answer.
+The source “otherwise” case is exactly the increasing-index outsider suffix of the disjoint
+union (§2.2).  The other four rows are exactly the new-agent rows of §2.3 and §2.4.  Hence, on
+birth-row houses, `B_i(h)<B_i(h')` exactly when `h` is above `h'` at birth.
+
+The complete per-row edit log is also tabulated, in forward construction order.  “Existing”
+means present immediately before the extension; a newly created relay, load, or combiner uses
+its birth row above and receives none of its own extension's edits.
+
+| compile operation | row owner `i` | edits to row `i`, in order |
+|---|---|---|
+| `R(M,o)`, fresh `(r,ℓ)` | existing `i=o` | `append(r)`, `append(ℓ)` |
+| `R(M,o)`, fresh `(r,ℓ)` | existing `i≠o` | `before(r,o)`, `append(ℓ)` |
+| `O(M,(r_1,ℓ_1),(r_2,ℓ_2))`, fresh `g` | existing `i=ℓ_1` | `append(g)`, `after(ℓ_2,r_1)` |
+| same OR extension | existing `i=ℓ_2` | `append(g)`, `after(g,r_2)` |
+| same OR extension | other existing `i` | `append(g)` |
+
+This is a literal transcription of §2.3–§2.4: in particular, the first OR edit moves the
+already present `ℓ_2`, while the second moves the just-appended `g`.
+
+Set `P_i(x,x):=false`.  For distinct houses define `P_i(x,y)` by scanning the edits affecting
+row `i` from newest to oldest, maintaining two current labels `(x',y')`, initially `(x,y)`.
+For the current edit involving `z` and (where applicable) anchor `a`, use this table:
+
+| reversed edit | if neither label is `z` | if `(x',y')=(z,a)` | if `(x',y')=(a,z)` | all other cases with a label `z` |
+|---|---|---|---|---|
+| `append(z)` | continue | — | — | return `false` if `x'=z`, and `true` if `y'=z` |
+| `before(z,a)` | continue | return `true` | return `false` | replace every `z` by `a` and continue |
+| `after(z,a)` | continue | return `false` | return `true` | replace every `z` by `a` and continue |
+
+If no edit returns an answer, set `P_i(x,y):=[B_i(x')<B_i(y')]`.  This is an explicit
+definition, not an appeal to the final row.  Finally define the promised unary sort key by
+
+```
+K_i(h) := Σ_{x=0}^{n-1} [P_i(x,h)].
+```
+
+We now prove exactness.  For a total order `L`, appending `z` makes every old item precede `z`.
+Moving or inserting `z` immediately before `a` makes `z<a`; against every other item, `z` has
+the same comparison as `a`.  The analogous statement after `a` has `a<z`.  These are exactly
+the three rows of the reverse table.  Induction backwards over the edit log therefore reduces
+every final-row comparison to the corresponding birth-row comparison without changing its
+truth value.  A label for a post-birth house is either decided at its reverse `append` or is
+first replaced by the older anchor of a later `before`/`after`, so only birth-row labels reach
+the base case.  The base-key table proves that last comparison.  Thus `P_i(x,y)` is exactly
+the compiler's final-row order.  Since that row is a permutation, its predecessor counts are
+the distinct integers `0,…,n−1`, proving the asserted equivalence for `K_i`.
+
+It remains to prove the space bound rather than merely assert it.  The transducer uses at most
+**22 `O(log|C|)` counters**, with the following fixed allocation:
+
+| counters | contents |
+|---|---|
+| 1–6 | output size `n`; query `i,p`; candidate `h`; predecessor candidate `x`; predecessor count |
+| 7–8 | the two current labels `x',y'` during reverse comparison |
+| 9–12 | construction-event ordinal; node index; gate index; outgoing-edge occurrence |
+| 13–16 | current out-degree; running next-agent index; number of preceding edges; number of preceding OR gates |
+| 17–20 | owner/producer node; edited house `z`; anchor `a`; birth cutoff |
+| 21–22 | one scratch agent/house index and one scratch scan tally |
+
+The operation kind, agent role, gate port (left/right), and inclusive/exclusive scan choices are
+finite-control flags, not counters.  Every counter is bounded by `n+|C|=O(|C|)`.
+
+Here is the corresponding scan algorithm.  A pass over the gate list counts edges and OR gates,
+giving `n=2S+2E+G_∨`.  Re-scanning nodes in compiler order while maintaining the next-agent
+index identifies `i`'s role and constant-size role data.  An out-degree is counted by scanning
+all gate ports.  The rail used at a port is found by counting earlier occurrences of the same
+producer; FIFO makes occurrence `q` use rail `q`.  Consequently each edit-log entry, including
+its `z` and `a`, is regenerated on demand while construction events are scanned backwards.
+No queue, out-degree array, node table, edit list, preference row, or recursion stack is stored.
+The reverse table then computes `P_i(x,h)` with counters 7–22, and the scan over `x` computes
+`K_i(h)`.  The outer query counters 1–6 remain live.  Rescanning increases time only
+polynomially and does not increase space. ∎
+
+> **Lemma 7 (rank-by-counting).** Given `(i,p)`, the `p`-th house in `i`'s compiled preference
+> row is computable in `O(log|C|)` space.
+
+*Proof.* Scan candidate houses `h=0,…,n−1`, compute `K_i(h)` by Lemma 6, and output the unique
+`h` with `K_i(h)=p`.  Uniqueness and correctness follow because the keys are exactly the ranks
+`0,…,n−1`.  The scan reuses the 22 counters above; it never stores the keys or a sorted row. ∎
+
+> **Theorem 4.** `COMPILE` is computable in logarithmic space.  Precisely, a deterministic
+> transducer with read-only access to `(C,b)` and `O(log|C|)` worktape streams the explicit
+> market and designated agent of the OWN-HOUSE-TTC instance.
+
+*Proof.* Compute `n`, then iterate `(i,p)` in lexicographic order and invoke Lemma 7.  The
+designated `out(g*)` is computed by the same scans: it is `2g*` for a source, the appropriate
+combiner index for an OR, and the consumed input rail's load for a NOT.  The output tape is
+write-only, so its length does not count as work space.  Theorem 2 supplies
+`C[b]=1` if and only if the designated agent retains its house. ∎
+
+`transducer.py` implements the base-key table, reverse-edit comparison, unary `key(i,h)`, and
+rank selection.  Its strengthened self-test checks `key(i,h)` directly (six spread-out ranks per
+row by default, or every rank with `--all-keys`) in addition to reconstructing every complete
+row from the comparison primitive.  `verify_transducer.py` independently checks every final
+indexed answer on its sampled markets and checks that the object retains no derived instance
+state.  These are implementation checks, not measurements of Python interpreter space; the
+space bound is the machine proof above.
+
+The strengthened key test was run after this edit with the deliberately recorded bounds below:
+
+```
+$ python3 -u transducer.py --random 100 --max-random-sources 4 --max-random-gates 6 --max-adversarial-depth 4 --skip-exhaustive --all-keys
+INDEXED_LOGSPACE_TRANSDUCER markets=106 exhaustive=0 random=100 adversarial=6 largest_market=31 cells=37476 key_checks=37476 key_role_checks=source_output:4928,source_auxiliary:4928,relay:11754,load:11754,combiner:4112 mismatches=0
+```
+
+Here `key_checks` counts calls checked directly against the explicit compiler's inverse row;
+`key_role_checks` records that all five rows of the role table were exercised; and `cells`
+counts cells in rows reconstructed independently from the comparison primitive.  In this run
+`key_checks=cells`, so every agent-house key was checked.  The run is sampled rather than
+exhaustive over circuits, and is evidence about the implementation only, not a substitute for
+the proof of Lemmas 6–7.
 
 ---
 

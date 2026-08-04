@@ -182,61 +182,50 @@ class IndexedMarket:
                 return "load", (relay,)
         raise AssertionError("agent has no construction birth")
 
-    def base_precedes(self, agent: int, left: int, right: int) -> bool:
-        """Compare houses in the row at the instant ``agent`` was born."""
+    def base_key(self, agent: int, house: int) -> int:
+        """Tabulated key for ``agent``'s row at its construction birth."""
         kind, data = self.birth(agent)
         if kind == "source":
             source = data[0]
             first, second = 2 * source, 2 * source + 1
             own_first = bool(self.bits[source])
-
-            def source_key(house: int) -> tuple[int, int]:
-                if house == (agent if own_first else first + second - agent):
-                    return 0, 0
-                if house in (first, second):
-                    return 1, 0
-                return 2, house
-
-            return source_key(left) < source_key(right)
+            top = agent if own_first else first + second - agent
+            if house == top:
+                return 0
+            if house in (first, second):
+                return 1
+            return 2 + house
 
         if kind == "relay":
             relay, output = data
             load = relay + 1
-
-            def relay_key(house: int) -> tuple[int, int]:
-                if house == output:
-                    return 0, 0
-                if house == load:
-                    return 1, 0
-                if house == relay:
-                    return 2, 0
-                return 3, house
-
-            return relay_key(left) < relay_key(right)
+            if house == output:
+                return 0
+            if house == load:
+                return 1
+            if house == relay:
+                return 2
+            return 3 + house
 
         if kind == "load":
             relay = data[0]
             load = relay + 1
-
-            def load_key(house: int) -> tuple[int, int]:
-                if house == relay:
-                    return 0, 0
-                if house == load:
-                    return 1, 0
-                return 2, house
-
-            return load_key(left) < load_key(right)
+            if house == relay:
+                return 0
+            if house == load:
+                return 1
+            return 2 + house
 
         gate, left_load = data
+        if house == left_load:
+            return 0
+        if house == gate:
+            return 1
+        return 2 + house
 
-        def gate_key(house: int) -> tuple[int, int]:
-            if house == left_load:
-                return 0, 0
-            if house == gate:
-                return 1, 0
-            return 2, house
-
-        return gate_key(left) < gate_key(right)
+    def base_precedes(self, agent: int, left: int, right: int) -> bool:
+        """Compare houses in the row at the instant ``agent`` was born."""
+        return self.base_key(agent, left) < self.base_key(agent, right)
 
     @staticmethod
     def _apply_reverse_edit(
@@ -306,33 +295,72 @@ class IndexedMarket:
                 return answer
         return self.base_precedes(agent, left, right)
 
+    def key(self, agent: int, house: int) -> int:
+        """Return the zero-based final sort key (rank) of ``house``."""
+        n = self.size
+        if not 0 <= agent < n or not 0 <= house < n:
+            raise ValueError("key index outside market")
+        rank = 0
+        for other in range(n):
+            rank += self.precedes(agent, other, house)
+        return rank
+
     def house(self, agent: int, position: int) -> int:
         """Return the requested output symbol of the preference table."""
         n = self.size
         if not 0 <= agent < n or not 0 <= position < n:
             raise ValueError("output index outside market")
         for candidate in range(n):
-            predecessors = 0
-            for other in range(n):
-                predecessors += self.precedes(agent, other, candidate)
-            if predecessors == position:
+            if self.key(agent, candidate) == position:
                 return candidate
         raise AssertionError("comparison relation is not a total order")
 
 
 def check(
-    bits: Sequence[bool], gates: Sequence[MixedGate], label: str
-) -> tuple[int, int]:
+    bits: Sequence[bool],
+    gates: Sequence[MixedGate],
+    label: str,
+    *,
+    all_keys: bool,
+) -> tuple[int, int, int, dict[str, int]]:
     expected, _, _, _ = compile_or_not_dag(bits, gates)
     indexed = IndexedMarket(bits, gates)
     if indexed.size != len(expected):
         raise AssertionError(f"size mismatch label={label}")
-    cells = 0
+    cells = key_checks = 0
+    role_checks: dict[str, int] = {}
     for agent, row in enumerate(expected):
-        # The sort is test-harness memory, not part of the transducer.  It
-        # reconstructs the entire row from the transducer's logspace
-        # comparison primitive and therefore checks every output position at
-        # once.  ``house`` is exactly the corresponding rank-selection scan.
+        # Test the unary key itself, not merely the final selected house.
+        # The default uses spread-out ranks plus the own-house rank to keep
+        # the large stress suite fast; --all-keys covers every rank.
+        positions: Sequence[int] | set[int]
+        if all_keys:
+            positions = range(indexed.size)
+        else:
+            positions = {
+                0,
+                indexed.size // 4,
+                indexed.size // 2,
+                (3 * indexed.size) // 4,
+                indexed.size - 1,
+                row.index(agent),
+            }
+        for position in positions:
+            house = row[position]
+            got = indexed.key(agent, house)
+            key_checks += 1
+            role = indexed.birth(agent)[0]
+            if role == "source":
+                role += "_output" if agent % 2 == 0 else "_auxiliary"
+            elif role == "or":
+                role = "combiner"
+            role_checks[role] = role_checks.get(role, 0) + 1
+            if got != position:
+                raise AssertionError(
+                    f"key mismatch label={label} agent={agent} "
+                    f"house={house} actual={got} wanted={position}"
+                )
+
         def compare(left: int, right: int) -> int:
             return -1 if indexed.precedes(agent, left, right) else 1
 
@@ -348,7 +376,7 @@ def check(
                         f"position={position} actual={got} wanted={wanted}"
                     )
             raise AssertionError(f"row-size mismatch label={label}")
-    return indexed.size, cells
+    return indexed.size, cells, key_checks, role_checks
 
 
 def gate_choices(nodes: int) -> tuple[MixedGate, ...]:
@@ -367,11 +395,28 @@ def main() -> None:
     parser.add_argument("--random", type=int, default=1_000)
     parser.add_argument("--max-random-sources", type=int, default=9)
     parser.add_argument("--max-random-gates", type=int, default=16)
+    parser.add_argument("--max-adversarial-depth", type=int, default=16)
     parser.add_argument("--seed", type=int, default=128)
     parser.add_argument("--skip-exhaustive", action="store_true")
+    parser.add_argument("--all-keys", action="store_true")
     args = parser.parse_args()
 
-    markets = cells = largest = 0
+    markets = cells = key_checks = largest = 0
+    key_role_checks = {
+        role: 0
+        for role in (
+            "source_output",
+            "source_auxiliary",
+            "relay",
+            "load",
+            "combiner",
+        )
+    }
+
+    def add_role_checks(checked: dict[str, int]) -> None:
+        for role, count in checked.items():
+            key_role_checks[role] += count
+
     if not args.skip_exhaustive:
         for source_count in (1, 2):
             topologies: list[tuple[MixedGate, ...]] = [()]
@@ -385,9 +430,16 @@ def main() -> None:
                 topologies.extend(frontier)
             for bits in itertools.product((False, True), repeat=source_count):
                 for topology in topologies:
-                    size, used = check(bits, topology, "exhaustive")
+                    size, used, checked, checked_roles = check(
+                        bits,
+                        topology,
+                        "exhaustive",
+                        all_keys=args.all_keys,
+                    )
                     markets += 1
                     cells += used
+                    key_checks += checked
+                    add_role_checks(checked_roles)
                     largest = max(largest, size)
     exhaustive = markets
 
@@ -407,14 +459,25 @@ def main() -> None:
                 gates.append(
                     ("or", rng.randrange(nodes), rng.randrange(nodes))
                 )
-        size, used = check(bits, gates, f"random-{sample}")
+        size, used, checked, checked_roles = check(
+            bits,
+            gates,
+            f"random-{sample}",
+            all_keys=args.all_keys,
+        )
         markets += 1
         cells += used
+        key_checks += checked
+        add_role_checks(checked_roles)
         largest = max(largest, size)
 
     adversarial = 0
     for bit in (False, True):
-        for depth in (1, 2, 4, 8, 16):
+        for depth in (
+            item
+            for item in (1, 2, 4, 8, 16)
+            if item <= args.max_adversarial_depth
+        ):
             gates = []
             output = 0
             for _ in range(depth):
@@ -423,12 +486,22 @@ def main() -> None:
                 gates.append(("not", old_output))
                 output = 1 + len(gates)
                 gates.append(("or", old_output, negated))
-            size, used = check((bit,), gates, f"reconvergent-{depth}")
+            size, used, checked, checked_roles = check(
+                (bit,),
+                gates,
+                f"reconvergent-{depth}",
+                all_keys=args.all_keys,
+            )
             markets += 1
             adversarial += 1
             cells += used
+            key_checks += checked
+            add_role_checks(checked_roles)
             largest = max(largest, size)
 
+    role_summary = ",".join(
+        f"{role}:{key_role_checks[role]}" for role in key_role_checks
+    )
     print(
         "INDEXED_LOGSPACE_TRANSDUCER"
         f" markets={markets}"
@@ -437,6 +510,8 @@ def main() -> None:
         f" adversarial={adversarial}"
         f" largest_market={largest}"
         f" cells={cells}"
+        f" key_checks={key_checks}"
+        f" key_role_checks={role_summary}"
         " mismatches=0"
     )
 
