@@ -29,6 +29,8 @@ from __future__ import annotations
 
 import itertools
 import random
+import re
+import subprocess
 import sys
 from collections import Counter, deque
 from pathlib import Path
@@ -388,7 +390,6 @@ def part3():
         "**Relay `R(M,out)`.**",
         "**OR `O(M,(r_1,ℓ_1),(r_2,ℓ_2))`.**",
         "**NOT.**",
-        "337 of 2,725",
         "false in about 17%",
     )
     required_theorem2 = (
@@ -418,8 +419,37 @@ def part3():
         assert marker in section7_compact, f"PROOF.md section 7 missing: {marker}"
     for marker in forbidden_section3:
         assert marker not in section3_compact, f"PROOF.md retains obsolete text: {marker}"
+
+    # Recompute the retained historical count from its canonical deterministic
+    # generator; do not bless a stale prose literal merely because it is present.
+    attack = Path(__file__).with_name("attack_certificates.py")
+    run = subprocess.run(
+        [sys.executable, str(attack)],
+        cwd=attack.parent,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    live_fail_match = re.search(r"cert_case10_literal_FAIL: ([0-9]+)", run.stdout)
+    live_checked_match = re.search(r"cert_case10_literal_checked: ([0-9]+)", run.stdout)
+    assert live_fail_match and live_checked_match, (
+        "attack_certificates.py did not report the Case-B literal-certificate counts"
+    )
+    live_counts = (int(live_fail_match.group(1)), int(live_checked_match.group(1)))
+    prose_match = re.search(
+        r"Case B certificate was invalid in ([0-9,]+) of ([0-9,]+) compiled Case-B instances",
+        section3_compact,
+    )
+    assert prose_match, "PROOF.md erratum is missing the Case-B failure count"
+    prose_counts = tuple(int(value.replace(",", "")) for value in prose_match.groups())
+    assert prose_counts == live_counts, (
+        f"PROOF.md Case-B count {prose_counts} != live attack_certificates.py count {live_counts}"
+    )
     print("PART3 PROOF.md structure: Lemma C, Lemma 4′ cases A-D, Lemma E, simultaneous induction present")
-    print("PART3 obsolete Condition D proof and invalid Case B certificate absent; erratum retained")
+    print(
+        "PART3 obsolete Condition D proof and invalid Case B certificate absent; "
+        f"erratum count matches live attack_certificates.py ({live_counts[0]}/{live_counts[1]})"
+    )
 
 
 if __name__ == "__main__":

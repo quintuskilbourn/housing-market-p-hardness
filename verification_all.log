@@ -5,7 +5,7 @@ PART2 exhaustive: markets=6394
 PART2 totals: {'markets': 6800, 'largest': 226, 'E_checks': 129501, 'relay_steps': 36788, 'case_00': 4871, 'case_01': 2209, 'case_10': 2343, 'case_11': 5730}
 PART2 all four OR cases exercised; all invariant checks passed
 PART3 PROOF.md structure: Lemma C, Lemma 4′ cases A-D, Lemma E, simultaneous induction present
-PART3 obsolete Condition D proof and invalid Case B certificate absent; erratum retained
+PART3 obsolete Condition D proof and invalid Case B certificate absent; erratum count matches live attack_certificates.py (292/2265)
 ALL CHECKS PASSED
 ===== verify_not_lfmm_type.py =====
 compiled markets           : 200
