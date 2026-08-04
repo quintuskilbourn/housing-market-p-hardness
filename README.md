@@ -16,7 +16,8 @@ problem CC-hard and asked whether it is CC-complete *"or can we show that it is 
 Their CC-hardness is immediately derivable for this exact predicate, so the delta here is
 precisely the **CC-hard → P-hard upgrade** — see [What is new here](#relation-to-prior-work).
 
-**[→ The formal reduction, with proofs, is in `PROOF.md`.](PROOF.md)**
+**[→ Short paper: `paper.md`](paper.md)** (~2,000 words, self-contained, *entirely AI-written*).
+**[→ The formal reduction, with full proofs: `PROOF.md`](PROOF.md)**
 
 **Status (2026-08-04).** **The proof is now unconditional** — there is no Condition D and no
 declared gap. The former OR-combiner gap is closed by **Lemma C** (an ordering-free
@@ -90,7 +91,8 @@ input and house Y under another with no race being won.
 
 - **Normalisation.** A one-agent relay adapter turns any TTC output into a clean "moved or
   kept" bit.
-- **OR.** A fixed five-agent combiner over two relay rails. When neither input has fired, a
+- **OR.** One new agent, wired against the two incoming relay rails (whose four agents are
+  the shared fan-out pairs, not part of the combiner). When neither input has fired, a
   three-agent cycle forms and the output agent trades away; when either has fired the cycle is
   broken and the output agent keeps its house. It depends only on *whether* each rail resolved,
   not on their relative timing — a genuine disjunction rather than a race.
@@ -139,7 +141,7 @@ bridge for *this exact predicate* — *"an edge e = (u,v) ∈ E is in M_lex if a
 and a_v switch houses with each other in the core"* — so "agent keeps its own house" ⟺ "vertex
 unmatched in M_lex". Since VLFMM is CC-complete, **CC-hardness of the decision problem below is
 immediately derivable from in-print results** (composing their bridge sentence with
-CC-completeness of VLFMM, Lê–Cook–Ye [arXiv:1106.4142](https://arxiv.org/abs/1106.4142)), though
+CC-completeness of the vertex LFMM predicate — Cook, Lê & Ye, [arXiv:1106.4142](https://arxiv.org/abs/1106.4142), whose Corollary 14 also gives that CC is closed under complementation), though
 the predicate-level statement appears verbatim nowhere. The contribution of this repository is
 exactly the **CC-hard → P-hard upgrade**, and nothing more. That upgrade is not a routine strengthening: it cannot be obtained
 by improving their reduction, because theirs reduces *from* the CC-complete LFMM and therefore

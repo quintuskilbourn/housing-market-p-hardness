@@ -64,7 +64,7 @@ All displayed orders extend to strict total orders. Whenever an operation mentio
 
 ## Correctness
 
-Three lemmas carry the proof. Full statements and proofs appear in [PROOF.md](PROOF.md), Lemmas 2, 4′, C, and E, and Theorem 2.
+Four lemmas carry the proof. [PROOF.md](PROOF.md) gives the exact two-agent formula (Lemma 2), the cycle characterization (Lemma C), the OR lemma (Lemma 4′), the preservation lemma (Lemma E), and the simultaneous-induction proof (Theorem 2).
 
 First, the two-agent operation has an exact allocation formula. Let \(c=\sigma_M^{-1}(o)\). If \(c=o\), all old assignments remain, while \(p\) and \(q\) exchange houses. If \(c\ne o\), only the path into house \(o\) changes: \(c\mapsto p\), \(p\mapsto o\), and \(q\mapsto q\). In both cases \(q\)'s retention bit is the complement of \(o\)'s old bit, and every old retention bit is preserved. A TTC round certificate proves both cases.
 
