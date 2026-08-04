@@ -5,8 +5,16 @@ designated agent keeps its own house in the strict core allocation is **P-comple
 logspace many-one reductions. Consequently Top Trading Cycles is **not computable in
 polylogarithmic depth — not in NC — unless P = NC.**
 
-This answers a question posed explicitly by Zheng and Garg (OPODIS 2019), who proved the
+Equivalently, and more informatively: the strict core is **CC-complete only if CC = P**, which
+**separates it from stable marriage and from LFMM** — both CC-complete, both long treated as its
+structural cousins. It gets there by manufacturing circuit fan-out inside a matching-flavoured
+problem, which is precisely what [defeated the analogous attempt on LFMM](#why-ttc-escapes-cc-when-lfmm-does-not--the-fan-out-barrier)
+and left that problem open since 1984.
+
+This also answers a question posed explicitly by Zheng and Garg (OPODIS 2019), who proved the
 problem CC-hard and asked whether it is CC-complete *"or can we show that it is P-complete?"*
+Their CC-hardness already covers this exact predicate, so the delta here is precisely the
+**CC-hard → P-hard upgrade** — see [What is new here](#relation-to-prior-work).
 
 **[→ The formal reduction, with proofs, is in `PROOF.md`.](PROOF.md)**
 
@@ -115,6 +123,15 @@ NC, and state no NC algorithm is known. Their §5 conclusion asks verbatim: *"It
 know whether this problem is CC-complete. Or can we show that it is P-complete?"* Their reduction
 produces strict preferences, so it already lives in this setting.
 
+**What is new here, stated narrowly.** Zheng–Garg's Theorem 13 proof already establishes the
+bridge for *this exact predicate* — *"an edge e = (u,v) ∈ E is in M_lex if and only if agent a_u
+and a_v switch houses with each other in the core"* — so "agent keeps its own house" ⟺ "vertex
+unmatched in M_lex". Since VLFMM is CC-complete, **CC-hardness of the decision problem below is
+already in print.** The contribution of this repository is exactly the **CC-hard → P-hard
+upgrade**, and nothing more. That upgrade is not a routine strengthening: it cannot be obtained
+by improving their reduction, because theirs reduces *from* the CC-complete LFMM and therefore
+caps at CC-hardness unless CC = P. It requires changing the source problem to Circuit Value.
+
 **Why P-hardness is the stronger statement.** CC ⊆ P, so P-hardness implies CC-hardness; the
 converse fails unless CC = P. More practically: CC and NC are conjectured *incomparable*, so
 CC-hardness alone does not yield "not in NC" — that needs the extra unproven assumption
@@ -133,33 +150,68 @@ TTC hit exactly the linear-depth wall this theorem explains.
 time with no NC claim; Garg & Streit's own 2024 taxonomy files housing allocation under P while
 marking sibling problems NC.
 
-## Open item
+## Why TTC escapes CC when LFMM does not — the fan-out barrier
 
 LFMM and stable marriage — TTC's closest structural cousins, sequential-greedy in the same way —
 are **CC-complete**, and Zheng–Garg reduce LFMM *into* TTC. Since CC ⊆ P, this result implies the
-core is **not in CC unless CC = P**. The natural challenge is therefore:
+core is **not in CC unless CC = P**. So the result has to explain the difference. It does, and
+this is the technical heart of the construction.
 
-> **Why does TTC escape CC when LFMM does not?**
+**LFMM P-completeness has been open since Anderson & Mayr (1984), and it is open for exactly one
+reason: fan-out.** Cook, Filmus & Lê record the history (§1.2):
 
-The likely answer is that TTC's cycle removal feeds back into later rounds in a way a comparator
-circuit's conservative, monotone structure cannot simulate — and the Chiang et al. "n rounds of
-cycle finding" bottleneck is independent evidence that this is where the hardness lives. This is
-currently an argument, not a proof, and it should be made explicit before the result is relied
-upon.
+> "However, one problem resisted their analysis, lexicographically first maximal matching
+> (LFMM)… While trying to adapt Cook's proof to the case of line graphs, **they encountered
+> difficulties simulating fanout. They conjectured that the problem is not P-complete.**"
 
-## Scope
+Greenlaw–Hoover–Ruzzo give the same diagnosis for the class: CC problems are believed not
+P-complete *"because of the lack of fanout in comparator circuits."*
 
-This concerns the **strict** core. For the **weak** core (no coalition can make *all* members
-strictly better off — a strictly larger set) the hardness does **not** transfer: measured
-directly, the decoded bit is not determined across the weak core of a compiled market.
+**Housing markets break that barrier.** A TTC top-choice graph is *functional* — every agent
+points at exactly one house, so out-degree is 1 — but **in-degree is unbounded**: arbitrarily
+many agents may point at the same house. A matching constrains both endpoints; TTC constrains
+only one. That asymmetry is the fan-out that line graphs could not supply, and the per-edge relay
+gadget is what converts it into circuit fan-out.
+
+**This is also the one way the result could have been self-refuting**, so it is tested directly.
+If the compiled markets landed inside the image of Zheng–Garg's edge-induced construction, they
+would be both in CC and P-hard, forcing CC = P — which would mean the proof is wrong, not that
+something spectacular had been proved. Edge-induced markets are *symmetric*: u ranks v above its
+endowment exactly when v ranks u above its endowment, both facts coming from the single edge.
+`verify_not_lfmm_type.py` measures that relation:
+
+```
+above-endowment pairs      : 13756
+ASYMMETRIC pairs           : 8690      (63%)
+max top-choice in-degree   : 2         (edge-induced markets: <= 1 per edge)
+
+VERDICT: OUTSIDE the LFMM-type image — no CC = P collapse is implied
+```
+
+Independent support that the hardness lives in the iteration: Chiang et al. parallelise
+cycle-finding *within* a round to O(log n) by repeated squaring, and still pay Θ(n log n) total.
+
+## Scope — the **strict** core, and a naming collision
+
+This concerns the **strict** core throughout. Two distinct reasons to be pedantic about the word:
+
+1. For the **weak** core (no coalition can make *all* members strictly better off — a strictly
+   larger set) the hardness does **not** transfer: measured directly, the decoded bit is not
+   determined across the weak core of a compiled market.
+2. Schlotter, Biró & Fleiner (*Math. of OR*, [doi:10.1287/moor.2023.0092](https://doi.org/10.1287/moor.2023.0092))
+   prove that **Agent Trading in Core** is **NP-complete even for strict orders** — literally
+   "does agent *a* keep its own house" — but for the **weak** core. They explicitly note the
+   corresponding strict-core problems are tractable. Same English sentence, different theorem;
+   dropping "strict" makes this result look like a contradiction of theirs.
 
 ## Reproducing
 
 ```bash
-python3 verify_reduction.py      # correctness: 400 random DAGs vs an independent TTC + evaluator
-python3 verify_oblivious.py      # obliviousness + scale
-python3 verify_sharing.py        # circuits-not-formulas: doubling DAG to depth 30
-python3 verify_transducer.py     # logspace uniformity: transducer vs compiler, cell by cell
+python3 verify_reduction.py       # correctness: 400 random DAGs vs an independent TTC + evaluator
+python3 verify_oblivious.py       # obliviousness + scale
+python3 verify_sharing.py         # circuits-not-formulas: doubling DAG to depth 30
+python3 verify_transducer.py      # logspace uniformity: transducer vs compiler, cell by cell
+python3 verify_not_lfmm_type.py   # the collapse test: markets are not LFMM-type, so no CC = P
 ```
 
 `weakcore.py` is the reference TTC and weak-core oracle used as referee throughout; it was

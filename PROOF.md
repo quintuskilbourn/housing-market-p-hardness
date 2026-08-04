@@ -517,10 +517,20 @@ refuted (§3, Lemma 4), so the right statement is still open. Two routes look pl
 short, purely combinatorial, and stated entirely in terms of finite permutations and orders; it
 is a plausible target for Lean or Coq, and doing so would also force Condition D into the open.
 
-**Positioning.** See `README.md` §"Open item": since CC ⊆ P and Zheng–Garg reduce the
-CC-complete problem LFMM *into* TTC, a referee will reasonably ask why TTC escapes CC when LFMM
-does not. That is a question about the result's relationship to the literature rather than about
-its proof, but it should be answered before the result is relied upon.
+**Positioning — resolved.** Since CC ⊆ P and Zheng–Garg reduce the CC-complete problem LFMM
+*into* TTC, a referee will reasonably ask why TTC escapes CC when LFMM does not. `README.md`
+§"Why TTC escapes CC when LFMM does not" now answers this: the obstruction that kept LFMM
+P-completeness open since Anderson & Mayr (1984) is **fan-out**, and a TTC top-choice graph
+supplies it — functional out-degree 1, but unbounded in-degree. The dual risk (that the compiled
+markets are themselves LFMM-type, which would force CC = P and so refute the proof) is tested by
+`verify_not_lfmm_type.py`: 63% of above-endowment pairs are asymmetric, so the markets lie
+outside the image of the edge-induced construction.
+
+**Uniformity is where review will concentrate.** Theorem 4 argues logspace-computability and
+`transducer.py` tests it, but the space bound is an argument about the algorithm plus 12,583
+checked table cells — not a machine-checked bound. Under polynomial-time reductions the theorem
+is vacuous, so this is the first thing a referee will probe. Writing §5 as a fully explicit
+lemma, with the key function tabulated, is required before the result is submitted anywhere.
 
 ---
 
